@@ -14,6 +14,8 @@ To build it yourself, run `./fetch.ps1` then `./build.ps1` in PowerShell 5.1 or 
 
 `rank-history.json` is the starting point for past rankings, one reading a month since September 2017. `fetch.ps1` downloads only the months it lacks and saves the result to `cache/`. Copy `cache/rank-history.json` over it once a year or so to keep daily runs short.
 
+Fighters without a freely licensed photo get an outline drawn by `figure.ps1` from their listed measurements. Do not trace photos for these: a traced drawing needs the same permission as the photo.
+
 Other files: `pages/` holds hand-written page text, `bios.json` the notes on how some fighters reached the UFC, `site.css` the look, `app.js` the menu, search and lists, `stats.js` the shared statistics and charts, `fighter.js`, `compare.js` and `lab.js` those three tools, `config.js` the payment link and price for company access, and `company-data.js` the company reports (encrypted; the code is not stored here).
 
 ## Sources and limits

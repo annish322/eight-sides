@@ -9,7 +9,7 @@ $('nav').addEventListener('click',e=>{if(e.target.closest('a')&&$('nav').classLi
 addEventListener('keydown',e=>{if(e.key==='Escape'){if($('nav').classList.contains('open')){$('burger').click();$('burger').focus()}else document.activeElement?.blur?.()}});
 
 // A photo that fails to load becomes initials
-const mono=i=>{const s=document.createElement('span');s.className='ph mono';s.setAttribute('role','img');s.setAttribute('aria-label',i.alt+', photo unavailable');const w=i.alt.split(/[\s-]+/);s.textContent=w[0][0]+(w.length>1?w.at(-1)[0]:'');i.replaceWith(s)};
+const mono=i=>{const s=document.createElement('span');s.className='ph mono';s.setAttribute('role','img');s.setAttribute('aria-label',i.alt+', photo unavailable');const w=i.alt.split(',')[0].split(/[\s-]+/);s.textContent=w[0][0]+(w.length>1?w.at(-1)[0]:'');i.replaceWith(s)};
 document.addEventListener('error',e=>{if(e.target.matches?.('img.ph'))mono(e.target)},true);
 $$('img.ph').forEach(i=>{if(i.complete&&!i.naturalWidth&&i.src&&i.loading!=='lazy')mono(i)});
 

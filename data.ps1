@@ -93,7 +93,7 @@ function Get-BoutFighter($name, $class) {
   $f = Add-Fighter $(if ($shared) { "$name $($x.WEIGHT -replace '\D')" } else { $name })
   if (-not $f.src) {
     $f.name = $name; $f.src = 1; $f.shared = $shared
-    if ($x) { $f.nick = $nick[$x.URL]; $f.height = $x.HEIGHT -replace '^--$'; $f.reach = $x.REACH -replace '^--$'; $f.stance = $x.STANCE; $f.born = ConvertTo-Day $x.DOB }
+    if ($x) { $f.nick = $nick[$x.URL]; $f.height = $x.HEIGHT -replace '^--$'; $f.reach = $x.REACH -replace '^--$'; $f.stance = $x.STANCE; $f.weight = [int]($x.WEIGHT -replace '\D'); $f.born = ConvertTo-Day $x.DOB }
     if ($f.born) { $k = $f.born.ToString('yyyyMMdd'); if (-not $byDob[$k]) { $byDob[$k] = @() }; $byDob[$k] += $f }
   }
   $f

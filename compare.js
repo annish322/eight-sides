@@ -4,7 +4,7 @@ const load=async s=>{const r=await fetch(`fighters/${s}.html`);if(!r.ok)throw Er
 const inches=s=>{const m=/^(\d+)' (\d+)"$/.exec(s??'');return m?m[1]*12+ +m[2]:parseFloat(s)||null},na='<span class="dim">Not available</span>';
 const age=d=>{if(!d)return null;const n=new Date,b=new Date(d+'T12:00');return n.getFullYear()-b.getFullYear()-(n<new Date(n.getFullYear(),b.getMonth(),b.getDate()))};
 const link=(n,s)=>s?`<a href="fighters/${s}.html">${esc(n)}</a>`:esc(n);
-const photo=f=>f.thumb?`<img class="ph" src="${esc(f.thumb)}" alt="${esc(f.name)}">`:`<span class="ph mono" role="img" aria-label="${esc(f.name)}, no free photo available">${esc(f.name.split(' ').map(w=>w[0]).filter((_,i,a)=>!i||i===a.length-1).join(''))}</span>`;
+const photo=f=>f.thumb?`<img class="ph" src="${esc(f.thumb)}" alt="${esc(f.name)}${f.thumb.startsWith('figures/')?', outline drawing':''}">`:`<span class="ph mono" role="img" aria-label="${esc(f.name)}, no free photo available">${esc(f.name.split(' ').map(w=>w[0]).filter((_,i,a)=>!i||i===a.length-1).join(''))}</span>`;
 let edges;
 // One row. better: 1 when higher is better, -1 when lower is better, 0 when neither is
 const row=(t,a,b,d=0,u='',better=1,group,max)=>{const m=max??(Math.max(a??0,b??0)||1),bar=(v,c)=>`<i class="${c}" style="width:${v==null?0:Math.max(0,Math.min(100,v/m*100))}%"></i>`,r=v=>+(v??0).toFixed(d);

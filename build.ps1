@@ -1,10 +1,10 @@
 # Writes the whole site to _site/ from cache/. Run fetch.ps1 first. Keep this file ASCII: Windows PowerShell 5.1 misreads anything else.
-. "$PSScriptRoot/data.ps1"
+. "$PSScriptRoot/data.ps1"; . "$PSScriptRoot/figure.ps1"
 $site = 'https://annish322.github.io/eight-sides/'
 $watch = ''   # your Paramount+ referral link; while empty, no referral text appears
 $out = "$PSScriptRoot/_site"; $utf8 = New-Object Text.UTF8Encoding $false
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
-foreach ($d in 'fighters', 'events', 'data') { New-Item -ItemType Directory -Force "$out/$d" | Out-Null }
+foreach ($d in 'fighters', 'events', 'data', 'figures') { New-Item -ItemType Directory -Force "$out/$d" | Out-Null }
 $bios = Read-Json '../bios'; $how = @{}; $urls = New-Object Collections.ArrayList
 foreach ($p in $bios.PSObject.Properties) { $f = Get-Fighter $p.Value.name; if ($f) { $f.how = $p.Value.how; $f.id = $p.Name } }
 
@@ -18,11 +18,30 @@ function Format-Num($v, $digits = 1) { ([double]$v).ToString("0.$('0' * $digits)
 function Get-Link($f, $up) { if ($f.slug) { "<a href='${up}fighters/$($f.slug).html'>$(H $f.name)</a>" } else { H $f.name } }
 function Get-Record($f) { if ($f.record) { $f.record } elseif ($f.ufc.all) { "$($f.ufcRecord) in the UFC" } else { 'Record not available' } }
 function Get-Tag($f) { if ($f.champ) { "<span class='tag champ'>Champion</span>" } elseif ($f.interim) { "<span class='tag champ'>Interim champion</span>" } elseif ($f.rank) { "<span class='tag'>No. $($f.rank)$(if ($f.rankDiv -ne $f.div) { " at $(H $f.rankDiv.ToLower())" })</span>" } }
+# Who the drawing is for: listed measurements, then the usual ones for the weight class. Nothing is drawn when even the class is unknown.
+$classLb = 115, 125, 135, 145, 155, 170, 185, 205, 265; $usual = @{}; $drawn = @{}
+function Get-ClassLb($lb) { $classLb | Sort-Object { [Math]::Abs($_ - $lb) } | Select-Object -First 1 }
+function Get-Inches($s) { if ($s -match "^(\d+)' ?(\d+)") { [int]$Matches[1] * 12 + [int]$Matches[2] } }
+function Test-Woman($f) { [bool]("$($f.div) $($f.class)" -match "Women" -or @($f.bouts | Where-Object { $_ -and $_.bout.class -match "Women" }).Count) }
+foreach ($e in $upcoming) { foreach ($b in $e.bouts) { foreach ($f in $b.a, $b.b) { if ($f -and -not $f.div) { $f.class = $b.class } } } }
+$tall = @{}; foreach ($f in $fighters.Values) { $h = Get-Inches $f.height; if ($h -and $f.weight) { $k = "$(Test-Woman $f)$(Get-ClassLb $f.weight)"; if (-not $tall[$k]) { $tall[$k] = @() }; $tall[$k] += $h } }
+foreach ($k in $tall.Keys) { $usual[$k] = @($tall[$k] | Sort-Object)[[int][Math]::Floor($tall[$k].Count / 2)] }
+function Get-Drawing($f) {   # file name of the drawing, or nothing
+  if ($null -ne $f.fig) { return $f.fig }; $f.fig = ''
+  $lb = if ($f.weight) { $f.weight } else { $lbs["$($f.div)$(if (-not $f.div) { $f.class })" -replace "^Women's "] }; if (-not $lb) { return '' }
+  $woman = Test-Woman $f; $h = Get-Inches $f.height; $miss = @(); if (-not $h) { $h = $usual["$woman$(Get-ClassLb $lb)"]; $miss += 'height' }; if (-not $h) { return '' }
+  $reach = [double][regex]::Match([string]$f.reach, '^[\d.]+').Value; if (-not $reach) { $reach = [Math]::Round($h * 1.02); $miss += 'reach' } else { $reach = [Math]::Round($reach) }
+  if (-not $f.weight) { $miss += 'weight' }; $s = switch ($f.stance) { 'Orthodox' { 'o' } 'Southpaw' { 's' } default { 'n' } }; 
+  $f.fig = "$(if ($woman) { 'w' } else { 'm' })-$h-$reach-$lb-$s.svg"; $f.figMiss = $miss
+  if (-not $drawn[$f.fig]) { $drawn[$f.fig] = 1; [IO.File]::WriteAllText("$out/figures/$($f.fig)", (New-Outline $woman $h $reach $lb $s), $utf8) }
+  $f.fig
+}
 function Get-Photo($f, $px = 330, [switch]$Eager) {
   if ($f.thumb) {
     $src = if ($px -eq 960 -and $f.width -le 960) { $f.thumb } else { $f.thumb -replace '/500px-', "/${px}px-" }
     return "<img class='ph' src='$(H $src)' alt='$(H $f.name)'$(if (-not $Eager) { ' loading="lazy"' }) decoding='async'>"
   }
+  if (Get-Drawing $f) { return "<img class='ph fig' src='@fig/$($f.fig)' alt='$(H $f.name), outline drawing'$(if (-not $Eager) { ' loading="lazy"' }) decoding='async'>" }   # Write-Page fills in the path
   $w = @($f.name -split '[\s-]+' | Where-Object { $_ }); $i = $w[0][0]; if ($w.Count -gt 1) { $i = "$i$($w[-1][0])" }
   "<span class='ph mono' role='img' aria-label='$(H $f.name), no free photo available'>$(H $i)</span>"
 }
@@ -50,7 +69,7 @@ function Get-Nav($up, $cur) {
 }
 function Write-Page($path, $title, $desc, $cur, $body, $class) {
   $up = if ($path -match '/') { '../' } else { '' }; $url = $site + ($path -replace '^index\.html$'); [void]$urls.Add($url)
-  $t = H $title; $d = H $desc
+  $t = H $title; $d = H $desc; $body = $body.Replace('@fig/', "${up}figures/")
   [IO.File]::WriteAllText("$out/$path", @"
 <!DOCTYPE html>
 <html lang="en">
@@ -168,11 +187,11 @@ $(Get-Meter 'tddef' 'Takedowns defended' $s.tddef $avg.tddef "$($s.ota - $s.otl)
   $rows = -join ($f.bouts | ForEach-Object { $b = $_.bout; "<tr data-y='$($b.event.date.Year)'><td><span class='r $($_.res)'>$($word[$_.res])</span></td><td>$(Get-Link $_.opp '../')$(if ($b.title) { ' <span class="tag">Title</span>' })</td><td>$(H $b.method)</td><td>$(H $b.round), $(H $b.time)</td><td>$(if ($_.me -and $_.him) { "$($_.me.sl)&#8211;$($_.him.sl)" } else { '<span class="dim">n/a</span>' })</td><td>$(if ($_.me -and $_.him) { "$($_.me.tl)&#8211;$($_.him.tl)" } else { '<span class="dim">n/a</span>' })</td><td><a href='../events/$($b.event.slug).html'>$(H $b.event.name)</a></td><td>$(Format-Day $b.event.date)</td></tr>" })
   $fights = if ($rows) { "<div class='in sec' id='fights'><h2>UFC fights</h2><div class='form' aria-label='Last five results, newest first'>$(-join ($f.bouts | Select-Object -First 5 | ForEach-Object { "<span class='r $($_.res)'>$($word[$_.res])</span>" }))<span class='dim'>Last five, newest first</span></div><div class='wide box' tabindex='0' role='region' aria-label='UFC fights'><table><thead><tr><th>Result</th><th>Opponent</th><th>Method</th><th>Round, time</th><th>Sig. strikes</th><th>Takedowns</th><th>Event</th><th>Date</th></tr></thead><tbody>$rows</tbody></table></div><p class='dim'>UFC fights only. Strikes and takedowns show $n first, then the opponent.</p></div>" }
   $tagText = [string]((Get-Tag $f) -replace '<[^>]+>')
-  $json = ConvertTo-Json -Compress -Depth 6 @{ name = $f.name; slug = $f.slug; record = $(if ($f.record) { $f.record } else { $null }); ufc = $f.ufcRecord; thumb = $(if ($f.thumb) { $f.thumb } else { $null }); div = $f.div; tag = $tagText; from = $f.from; h = $f.height; reach = $f.reach; stance = $f.stance; born = $(if ($f.born) { $f.born.ToString('yyyy-MM-dd') } else { $null }); med = $med; divs = $divAll
+  $json = ConvertTo-Json -Compress -Depth 6 @{ name = $f.name; slug = $f.slug; record = $(if ($f.record) { $f.record } else { $null }); ufc = $f.ufcRecord; thumb = $(if ($f.thumb) { $f.thumb } elseif (Get-Drawing $f) { "figures/$($f.fig)" } else { $null }); div = $f.div; tag = $tagText; from = $f.from; h = $f.height; reach = $f.reach; stance = $f.stance; born = $(if ($f.born) { $f.born.ToString('yyyy-MM-dd') } else { $null }); med = $med; divs = $divAll
     titles = @($f.titles | ForEach-Object { "$(if ($_.interim) { "Interim $($_.div.ToLower())" } else { $_.div })" }); defs = [int]($f.titles | ForEach-Object { $_.defs.Count } | Measure-Object -Sum).Sum }
   $list = foreach ($x in $f.bouts) { $b = $x.bout; $pairs = if ($x.me -and $x.him) { foreach ($q in $x.me, $x.him) { "[$($q.kd),$($q.sl),$($q.sa),$($q.tl),$($q.ta),$($q.sub),$($q.ctrl),$($q.head),$($q.body),$($q.leg)]" } } else { 'null', 'null' }; "[`"$($word[$x.res])`",$(ConvertTo-Text $x.opp.name),$(ConvertTo-Text $x.opp.slug),$(ConvertTo-Text $b.method),$(ConvertTo-Text $b.event.name),`"$($b.event.slug)`",`"$($b.event.date.ToString('yyyy-MM-dd'))`",$(ConvertTo-Text $b.class),$([int][bool]$b.title),$([int]$b.secs),`"$($b.round), $($b.time)`",$($pairs -join ',')]" }
   $json = $json.Substring(0, $json.Length - 1) + ',"ranks":' + (Join-Json @(foreach ($x in $f.ranks) { "[`"$($x[0])`",$($x[1]),$($x[2])]" })) + ',"fights":' + (Join-Json $list) + '}'
-  $c = $f.credit; $credit = if ($f.thumb -and $c) { "<p class='photo dim'>Photo: $(H (Get-Plain $c.by)), $(if ($c.licurl -match '^https?://') { "<a href='$(H $c.licurl)'>$(H $c.lic)</a>" } else { H $c.lic }), via <a href='$(H $c.page)'>Wikimedia Commons</a>.</p>" } elseif (-not $f.thumb) { '<p class="photo dim">No freely licensed photo is available.</p>' }
+  $c = $f.credit; $credit = if ($f.thumb -and $c) { "<p class='photo dim'>Photo: $(H (Get-Plain $c.by)), $(if ($c.licurl -match '^https?://') { "<a href='$(H $c.licurl)'>$(H $c.lic)</a>" } else { H $c.lic }), via <a href='$(H $c.page)'>Wikimedia Commons</a>.</p>" } elseif (Get-Drawing $f) { "<p class='photo dim'>No freely licensed photo is available. This outline $(if ($f.figMiss.Count -eq 3) { "shows a typical build for the weight class, because no measurements are listed" } else { "is drawn from listed measurements" }). It isn&#8217;t a likeness.$(if ($f.figMiss.Count -in 1, 2) { " Not listed, so typical for the weight class: $($f.figMiss -join ' and ')." })</p>" } elseif (-not $f.thumb) { '<p class="photo dim">No freely licensed photo is available.</p>' }
   $next = if ($f.next) { "<p class='next'><b>Next fight</b> $(Get-Link $f.next.opp '../') at <a href='../events/$($f.next.event.slug).html'>$(H $f.next.event.name)</a>, $(Format-Day $f.next.event.date)</p>" }
   $f.desc = "$($f.name)$(if ($f.nick) { " ($($f.nick))" }): $(if ($f.record) { "$($f.record), " })$(if ($f.div) { "UFC $($f.div.ToLower())" } else { 'UFC fighter' }). UFC record $($f.ufcRecord), striking and grappling statistics, titles and every UFC fight."
   $jump = -join (@(@('overview', 'Overview'), @('statistics', 'Statistics'), $(if ($f.ranks) { , @('ranking', 'Ranking history') }), $(if ($f.titles) { , @('titles', 'Championships') }), $(if ($rows) { , @('fights', 'Fights') })) | Where-Object { $_ } | ForEach-Object { "<a href='#$($_[0])'>$($_[1])</a>" })
