@@ -34,8 +34,10 @@ const VIEWS={
  custom(){const L=rankBy(table(),S.m),C=[S.m,...S.cols.split(',').filter(k=>k&&k!==S.m)];
   return `<div class="tools"><label>Rank by<select data-s="m">${Object.entries(M).map(([k,[l]])=>`<option value="${k}"${k===S.m?' selected':''}>${l}</option>`).join('')}</select></label></div><fieldset class="picks"><legend>Extra columns</legend>${COLS.map(k=>`<label><input type="checkbox" value="${k}"${C.includes(k)&&k!==S.m?' checked':''}${k===S.m?' disabled':''}>${M[k][0]}</label>`).join('')}</fieldset>
   <p>${L.length.toLocaleString('en-US')} ${L.length===1?'fighter qualifies':'fighters qualify'}${L.length>100?', first 100 shown':''}. This page’s address holds your list, so you can bookmark or share it.</p>${L.length?`<div class="wide box" tabindex="0" role="region" aria-label="Your leaderboard"><table class="custom"><thead><tr><th>Rank</th><th>Fighter</th>${C.map((k,i)=>`<th${i?'':' class="by"'}><button type="button" data-rank="${k}">${M[k][0]}</button></th>`).join('')}</tr></thead><tbody>${L.slice(0,100).map(({p,t},i)=>`<tr><td>${i+1}</td><td>${name(p)}</td>${C.map((k,j)=>`<td${j?'':' class="by"'}>${fmt(t[k],M[k][1],M[k][2])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:empty}`}};
+let shown;
 const draw=()=>{keep();$$('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===S.tab));for(const k of ['div','who','min','span','from','to'])$('f-'+k).value=S[k];
- out.innerHTML=VIEWS[S.tab]?VIEWS[S.tab]():(L=>`<div class="labs">${TABS[S.tab][1].map(k=>board(L,k)).join('')}</div>`)(table())};
+ out.innerHTML=VIEWS[S.tab]?VIEWS[S.tab]():(L=>`<div class="labs">${TABS[S.tab][1].map(k=>board(L,k)).join('')}</div>`)(table());
+ if(shown!==S.tab){shown=S.tab;settle(out);grow(out)}};
 $('tabs').innerHTML=Object.entries(TABS).map(([k,[l]])=>`<button type="button" data-tab="${k}">${l}</button>`).join('');
 get('data/lab.json').then(d=>{D=d;people=d.f.map(([slug,name,active])=>({slug,name,active:!!active,F:[]}));
  for(const [e,cls,a,b,res,how,title,secs,x,y] of d.b){const day=d.e[e][2],year=+day.slice(0,4),base={e,cls,how:['ko','sub','dec','other'][how],title,secs,day,year};

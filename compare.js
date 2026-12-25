@@ -50,7 +50,7 @@ $('result').addEventListener('click',e=>{const m=e.target.closest('[data-mode]')
 const read=e=>{const p=e.target.closest?.('.pt');if(p)$('point').textContent=`${p.dataset.n}, ${AX[p.dataset.i][1].toLowerCase()}: ahead of ${p.dataset.v}% of current fighters.`};
 for(const k of ['pointerover','focusin','click'])$('result').addEventListener(k,read);
 const run=async(a,b,push)=>{if(a===b){msg.textContent='Pick two different fighters.';return}const me=++turn;msg.textContent='Loading statistics…';
- try{const [x,y,p]=await Promise.all([load(a),load(b),pool??get('data/pool.json')]);if(me!==turn)return;[A,B,pool]=[x,y,p];hide=new Set;chosen.a=a;chosen.b=b;$('a').value=A.name;$('b').value=B.name;draw();msg.textContent='';if(push)history.pushState(null,'',`?a=${a}&b=${b}`)}
+ try{const [x,y,p]=await Promise.all([load(a),load(b),pool??get('data/pool.json')]);if(me!==turn)return;[A,B,pool]=[x,y,p];hide=new Set;chosen.a=a;chosen.b=b;$('a').value=A.name;$('b').value=B.name;draw();settle($('result'));grow($('result'));msg.textContent='';if(push)history.pushState(null,'',`?a=${a}&b=${b}`)}
  catch{if(me===turn)msg.textContent='The statistics didn’t load. Check your connection and select Compare again.'}};
 const fromUrl=()=>fighters().then(L=>{const p=new URLSearchParams(location.search),ok=s=>L.find(f=>f.slug===s),a=ok(p.get('a')),b=ok(p.get('b'));
  if(a&&!b){chosen.a=a.slug;chosen.b=null;$('a').value=a.name;$('b').value='';$('result').innerHTML='';msg.textContent=`Now pick someone to compare with ${a.name}.`;$('b').focus();return}

@@ -178,4 +178,31 @@ footer .in{grid-template-columns:minmax(0,1fr)}}
 .az button{min-width:44px}.holder{grid-template-columns:130px minmax(0,1fr)}.holder h3{font-size:21px}.conts li{gap:10px;padding-inline:10px;grid-template-columns:26px 56px minmax(0,1fr) auto}.reigns li{grid-template-columns:40px 60px minmax(0,1fr);gap:12px}.reigns .no{font-size:15px;overflow-wrap:anywhere}.reigns .gap{padding-left:0}
 .names,.names.ev{columns:1}.rounds b{width:100%}.rounds i{padding:10px}.rd{grid-template-columns:repeat(4,minmax(0,1fr))}.rd b{grid-column:1/-1}
 #result .vs{grid-template:"t t" auto "a b" auto "l r" auto/minmax(0,1fr) minmax(0,1fr);gap:5px 8px}#result .vs>span{text-align:left}.hist li{grid-template-columns:86px minmax(0,1fr)}}
+
+/* Motion. Hover effects are for devices that hover, and all movement is off for visitors who ask for reduced motion. */
+.lead i,.vs i,.trk i,.split i{transform-origin:0 50%}.vs .l i{transform-origin:100% 50%}
+.wait{opacity:0}@media print{.wait{opacity:1}}
+/* The whole card opens the fighter's page */
+.dir li,.face,.pop li{position:relative}.dir b>a::after,.face b>a::after,.pop b>a::after{content:"";position:absolute;inset:0;z-index:1}
+@media (min-width:921px){.top nav>ul>li>a{position:relative}.top nav>ul>li.on>a{border-color:transparent}.top nav>ul>li>a::after{content:"";position:absolute;inset:auto 0 -3px;height:3px;background:var(--edge);transform:scaleX(0);transform-origin:0 50%}.top nav>ul>li:hover>a::after{transform:none}.top nav>ul>li.on>a::after{background:var(--red);transform:none}}
+@media (hover:hover){.dir li,.face,.pop li{transition:background-color .2s}.dir li:hover,.face:hover,.pop li:hover{background:var(--lift)}}
+@media (prefers-reduced-motion:no-preference){
+@view-transition{navigation:auto}
+.top{view-transition-name:top}::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}
+:root{--ease:cubic-bezier(.2,.7,.2,1)}
+html:has(.jump){scroll-behavior:smooth}
+.top nav a,.seg button,.toggles button,.az button,.chips a,.go a,.rd button,.menu li{transition:color .15s,background-color .15s,border-color .15s,opacity .15s,transform .15s var(--ease)}
+.top nav>ul>li>a::after{transition:transform .25s var(--ease)}
+.btn{transition:background .15s,color .15s,border-color .15s,transform .15s var(--ease)}
+.btn:active,.seg button:active,.toggles button:active,.az button:active,.chips a:active,.go a:active,.rd button:active{transform:scale(.97)}
+input:not([type=checkbox]),select{transition:border-color .15s}input:not([type=checkbox]):hover,select:hover{border-color:var(--dim)}
+.menu,.top nav.open>ul,details[open]>:not(summary){animation:drop .18s var(--ease)}
+.hero .in>*,.head>*,.who>*{animation:rise .5s var(--ease) backwards}.hero .in>:nth-child(2),.head>:nth-child(2),.who>:nth-child(2){animation-delay:.05s}.hero .in>:nth-child(n+3),.who>:nth-child(n+3){animation-delay:.1s}
+@media (min-width:921px){.top nav ul ul{transform:translateY(-6px);transition:opacity .15s,visibility .15s,transform .2s var(--ease)}.top nav li:hover>ul,.top nav li:focus-within>ul{transform:none}}
+/* Photos grow away from the text beside them, so they never cover it */
+@media (hover:hover){.dir .ph,.face .ph,.pop .ph,.poster .ph{transition:transform .5s var(--ease);transform-origin:50% 100%}.dir .ph,.poster .ph:first-child{transform-origin:100% 50%}.poster .ph+.ph{transform-origin:0 50%}
+.dir li:hover .ph,.face:hover .ph,.pop li:hover .ph,.poster:hover .ph{transform:scale(1.03)}}
+}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+@keyframes drop{from{opacity:0;transform:translateY(-6px)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
