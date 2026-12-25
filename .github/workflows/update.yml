@@ -4,7 +4,7 @@ on:
     - cron: '17 9 * * *'   # every day at 09:17 UTC
   workflow_dispatch:
   push:
-    branches: [main, site-upgrade]
+    branches: [main]
 permissions:
   contents: read
 jobs:
