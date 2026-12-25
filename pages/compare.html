@@ -1,7 +1,8 @@
 <div class="in head"><h1>Compare fighters</h1><p>Pick any two fighters, past or present, and see how their UFC numbers line up.</p></div>
 <div class="in sec" id="compare" data-a="{a}" data-b="{b}">
-<form class="pick" id="pick" autocomplete="off"><label class="a">First fighter<input id="a" list="names" spellcheck="false" required></label><label class="b">Second fighter<input id="b" list="names" spellcheck="false" required></label><button class="btn">Compare</button><datalist id="names"></datalist></form>
+<form class="pick" id="pick"><label class="a">First fighter<span class="combo"><input id="a" required></span></label><button type="button" class="btn line" id="swap">Swap</button><label class="b">Second fighter<span class="combo"><input id="b" required></span></label><button class="btn">Compare</button></form>
 <p id="msg" role="status">Loading fighters&#8230;</p>
 <div id="result"></div>
 <noscript><p>The comparison tool needs JavaScript. Every fighter&#8217;s own page works without it.</p></noscript>
 </div>
+<script src="stats.js" defer></script><script src="compare.js" defer></script>

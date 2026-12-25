@@ -1,0 +1,63 @@
+// Head-to-head comparison of any two fighters. Each fighter's page carries the data it needs.
+{const box=$('compare'),msg=$('msg'),chosen={a:null,b:null};let mode='career',A,B,pool,turn=0,hide=new Set;
+const load=async s=>{const r=await fetch(`fighters/${s}.html`);if(!r.ok)throw Error(r.status);const f=JSON.parse(new DOMParser().parseFromString(await r.text(),'text/html').getElementById('data').textContent);f.F=f.fights.map(bout);return f};
+const inches=s=>{const m=/^(\d+)' (\d+)"$/.exec(s??'');return m?m[1]*12+ +m[2]:parseFloat(s)||null},na='<span class="dim">Not available</span>';
+const age=d=>{if(!d)return null;const n=new Date,b=new Date(d+'T12:00');return n.getFullYear()-b.getFullYear()-(n<new Date(n.getFullYear(),b.getMonth(),b.getDate()))};
+const link=(n,s)=>s?`<a href="fighters/${s}.html">${esc(n)}</a>`:esc(n);
+const photo=f=>f.thumb?`<img class="ph" src="${esc(f.thumb)}" alt="${esc(f.name)}">`:`<span class="ph mono" role="img" aria-label="${esc(f.name)}, no free photo available">${esc(f.name.split(' ').map(w=>w[0]).filter((_,i,a)=>!i||i===a.length-1).join(''))}</span>`;
+let edges;
+// One row. better: 1 when higher is better, -1 when lower is better, 0 when neither is
+const row=(t,a,b,d=0,u='',better=1,group,max)=>{const m=max??(Math.max(a??0,b??0)||1),bar=(v,c)=>`<i class="${c}" style="width:${v==null?0:Math.max(0,Math.min(100,v/m*100))}%"></i>`,r=v=>+(v??0).toFixed(d);
+ const lead=better&&a!=null&&b!=null&&r(a)!==r(b)?(a-b)*better>0?'a':'b':'';if(lead&&group)edges[group][lead]++;const by=lead?`<em>${fmt(Math.abs(r(a)-r(b)),d)}${u==='%'?' points':u} ${better<0?'lower':'higher'}</em>`:'';
+ return `<div class="vs"><b${lead==='a'?' class="lead"':''}>${a==null?na:fmt(a,d,u)}${lead==='a'?by:''}</b><span>${t}</span><b${lead==='b'?' class="lead"':''}>${b==null?na:fmt(b,d,u)}${lead==='b'?by:''}</b><div class="l">${bar(a,'c1')}</div><div class="r">${bar(b,'c2')}</div></div>`};
+const text=(t,x,y)=>`<div class="vs text"><b>${x||na}</b><span>${t}</span><b>${y||na}</b></div>`;
+const AX=[['slpm','Striking volume'],['acc','Striking accuracy'],['def','Strikes avoided'],['td15','Takedown rate'],['tddef','Takedowns defended'],['sub15','Submission attempts']];
+const rank=(k,v)=>{if(v==null)return null;const L=pool[k];let i=0;while(i<L.length&&L[i]<v)i++;return Math.round(100*i/L.length)};
+const radar=(a,b)=>{const ok=t=>t.n>=3,P=(i,r)=>{const t=Math.PI*(i/3-.5);return [(210+130*r*Math.cos(t)).toFixed(1),(170+130*r*Math.sin(t)).toFixed(1)]};
+ const S=[[A,a,'c1'],[B,b,'c2']].map(([f,t,c])=>({f,t,c,p:ok(t)?AX.map(([k])=>rank(k,t[k])):null})),live=S.filter(s=>s.p&&!s.p.includes(null)),miss=S.filter(s=>!live.includes(s));
+ const shape=s=>`<g class="${s.c}"${hide.has(s.c)?' hidden':''}><polygon points="${s.p.map((v,i)=>P(i,v/100).join()).join(' ')}"/>${s.p.map((v,i)=>{const [x,y]=P(i,v/100);return `<g class="pt" tabindex="0" role="img" aria-label="${esc(s.f.name)}, ${AX[i][1].toLowerCase()}: ahead of ${v}% of current fighters" data-n="${esc(s.f.name)}" data-i="${i}" data-v="${v}"><circle class="hit" cx="${x}" cy="${y}" r="14"/><circle cx="${x}" cy="${y}" r="5"/></g>`}).join('')}</g>`;
+ return (live.length?`<div class="radar"><svg viewBox="0 0 420 340" role="group" aria-label="Style chart. The same figures are in the table beside it.">${[.25,.5,.75,1].map(r=>`<polygon class="grid" points="${AX.map((_,i)=>P(i,r).join()).join(' ')}"/>`).join('')}${live.slice().reverse().map(shape).join('')}${AX.map(([,t],i)=>{const [x,y]=P(i,1.13),w=t.split(' ');return `<text x="${x}" y="${+y+(i===0?2:i===3?10:0)}" text-anchor="${i%3===0?'middle':i<3?'start':'end'}">${i%3===0?t:`<tspan x="${x}">${w[0]}</tspan><tspan x="${x}" dy="16">${w.slice(1).join(' ')}</tspan>`}</text>`}).join('')}</svg>
+ <div><div class="toggles">${live.map(s=>`<button type="button" data-hide="${s.c}" aria-pressed="${!hide.has(s.c)}"><i class="${s.c}"></i>${esc(s.f.name)}</button>`).join('')}</div><p id="point" role="status">Select a point to read it.</p>
+ <table><thead><tr><th>Ahead of</th>${live.map(s=>`<th>${esc(s.f.name)}</th>`).join('')}</tr></thead><tbody>${AX.map(([,t],i)=>`<tr><td>${t}</td>${live.map(s=>`<td>${s.p[i]}%</td>`).join('')}</tr>`).join('')}</tbody></table><p class="dim">The share of current UFC fighters each one is ahead of on that measure.</p></div></div>`:'')+
+ miss.map(s=>`<p class="dim">${esc(s.f.name)} isn’t on the style chart: ${s.t.n<3?`it needs three fights with recorded statistics, and there ${s.t.n===1?'is':'are'} ${s.t.n}`:'at least one of the six measures was never recorded'}.</p>`).join('')};
+const line=x=>`<li><span class="r ${x.res}">${{W:'Win',L:'Loss',D:'Draw',NC:'No contest'}[x.res]}</span><span>${link(x.opp,x.oppSlug)}<br><span class="dim">${esc(x.method)}, round ${esc(x.end)}<br><a href="events/${x.eventSlug}.html">${esc(x.event)}</a>, ${shortDay(x.day)}</span></span></li>`;
+const clock=m=>m==null?null:`${Math.floor(m)}:${String(Math.floor(m%1*60)).padStart(2,'0')}`;
+const draw=()=>{edges={Striking:{a:0,b:0},Grappling:{a:0,b:0}};
+ const five=f=>f.F.filter(x=>x.me&&x.him).slice(0,5),ca=agg(A.F),cb=agg(B.F),a=mode==='career'?ca:agg(five(A)),b=mode==='career'?cb:agg(five(B)),n=esc(A.name),m=esc(B.name);
+ const S='Striking',G='Grappling',strike=row('Significant strikes landed per minute',a.slpm,b.slpm,2,'',1,S)+row('Significant strikes absorbed per minute',a.sapm,b.sapm,2,'',-1,S)+row('Striking accuracy',a.acc,b.acc,0,'%',1,S,100)+row('Strikes avoided',a.def,b.def,0,'%',1,S,100)+row('Knockdowns per 15 minutes',a.kd15,b.kd15,2,'',1,S);
+ const grap=row('Takedowns per 15 minutes',a.td15,b.td15,2,'',1,G)+row('Takedown accuracy',a.tdacc,b.tdacc,0,'%',1,G,100)+row('Takedowns defended',a.tddef,b.tddef,0,'%',1,G,100)+row('Submission attempts per 15 minutes',a.sub15,b.sub15,2,'',1,G)+row('Share of fight time in control',a.ctrlpct,b.ctrlpct,0,'%',1,G,100);
+ const met=A.F.filter(x=>x.oppSlug===B.slug),theirs=new Set(B.F.map(x=>x.oppSlug).filter(Boolean)),both=[...new Map(A.F.filter(x=>theirs.has(x.oppSlug)).map(x=>[x.oppSlug,x.opp]))];
+ const head=(f,c)=>`<div class="${c}">${photo(f)}<div>${f.tag?`<span class="tag">${esc(f.tag)}</span>`:''}<h2>${link(f.name,f.slug)}</h2><p>${f.record?esc(f.record):`${esc(f.ufc)} in the UFC`}</p><p class="dim">${esc([f.div,f.from].filter(Boolean).join(', ')||'Division not available')}</p></div></div>`;
+ const titles=f=>f.titles.length?f.titles.map(esc).join(', ')+(f.defs?` (${f.defs} ${f.defs===1?'defense':'defenses'})`:''):'None';
+ const edge=k=>{const {a:x,b:y}=edges[k];return `<div><span class="dim">${k}</span><b>${x===y?(x?`Level, ${x} measures each`:'Not enough data'):`${esc((x>y?A:B).name)} leads ${Math.max(x,y)} of ${x+y} measures`}</b></div>`};
+ const basis=f=>`${esc(f.name)}: ${mode==='career'?`${(f===A?a:b).n} measured UFC fights`:five(f).length?`${five(f).length} fights, ${shortDay(five(f).at(-1).day)} to ${shortDay(five(f)[0].day)}`:'no measured fights'}`;
+ $('result').innerHTML=`<div class="duel">${head(A,'a')}<span class="versus">vs.</span>${head(B,'b')}</div>
+ <div class="bar"><div class="seg" role="group" aria-label="Which fights to use"><button type="button" data-mode="career" aria-pressed="${mode==='career'}">Whole UFC career</button><button type="button" data-mode="recent" aria-pressed="${mode==='recent'}">Last five fights</button></div><p class="dim">${basis(A)}. ${basis(B)}.</p></div>
+ <div class="edges">${edge(S)}${edge(G)}<p class="dim">Counts who has the better number on each measure below. It describes past fights and does not predict a result.</p></div>
+ <div class="cards2"><section class="box"><h2>Striking</h2>${strike}</section><section class="box"><h2>Grappling</h2>${grap}</section>
+ <section class="box"><h2>Physical</h2>${row('Height, inches',inches(A.h),inches(B.h),0,'',0)}${row('Reach, inches',inches(A.reach),inches(B.reach),0,'',1)}${row('Age',age(A.born),age(B.born),0,'',0)}${text('Stance',esc(A.stance??''),esc(B.stance??''))}</section>
+ <section class="box"><h2>Record</h2>${text('Career record',esc(A.record??''),esc(B.record??''))}${text('UFC record',esc(A.ufc),esc(B.ufc))}${text('UFC titles won',titles(A),titles(B))}${row('Knockout wins in the UFC',ca.ko,cb.ko,0,'',1)}${row('Submission wins in the UFC',ca.subw,cb.subw,0,'',1)}${row('Decision wins in the UFC',ca.dec,cb.dec,0,'',0)}${text('Average UFC fight, minutes',clock(ca.avg),clock(cb.avg))}</section></div>
+ <section class="box"><h2>Style</h2>${radar(a,b)}</section>
+ <section class="box"><h2>Ranking history</h2>${A.ranks.length||B.ranks.length?`<div class="legend"><span><i class="c1"></i>${n}</span><span><i class="c2"></i>${m}</span></div><div class="plot" id="ranks"></div>${[A,B].filter(f=>!f.ranks.length).map(f=>`<p class="dim">${esc(f.name)} doesn’t appear in the monthly rankings since September 2017.</p>`).join('')}`:'<p>Neither fighter appears in the monthly rankings since September 2017.</p>'}</section>
+ ${met.length?`<section class="box"><h2>They have met ${met.length===1?'once':met.length===2?'twice':met.length+' times'}</h2><p class="dim">Results for ${n}</p><ul class="hist">${met.map(line).join('')}</ul></section>`:''}
+ <section class="box"><h2>Last five fights</h2><div class="two">${[A,B].map(f=>`<div><h3>${esc(f.name)}</h3>${f.F.length?`<ul class="hist">${f.F.slice(0,5).map(line).join('')}</ul>`:'<p>No UFC fights yet.</p>'}</div>`).join('')}</div></section>
+ <section class="box"><h2>Shared opponents</h2>${both.length?`<div class="wide" tabindex="0" role="region" aria-label="Shared opponents"><table><thead><tr><th>Opponent</th><th>${n}</th><th>${m}</th></tr></thead><tbody>${both.map(([s,o])=>`<tr><td>${link(o,s)}</td>${[A,B].map(f=>`<td>${f.F.filter(x=>x.oppSlug===s).map(x=>`<span class="r ${x.res}">${x.res}</span> ${esc(x.method)}, ${x.day.slice(0,4)}`).join('<br>')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<p>They have not fought any of the same people in the UFC.</p>'}</section>`;
+ if($('ranks'))rankChart($('ranks'),[{name:A.name,cls:'c1',ranks:A.ranks},{name:B.name,cls:'c2',ranks:B.ranks}],A.divs);
+ document.title=`${A.name} vs. ${B.name}: stats compared | Eight Sides`};
+$('result').addEventListener('click',e=>{const m=e.target.closest('[data-mode]'),h=e.target.closest('[data-hide]');
+ if(m&&m.dataset.mode!==mode){mode=m.dataset.mode;draw();$('result').querySelector(`[data-mode=${mode}]`).focus()}
+ if(h){const c=h.dataset.hide,on=hide.delete(c);if(!on)hide.add(c);h.setAttribute('aria-pressed',on);$('result').querySelector(`.radar svg>g.${c}`).toggleAttribute('hidden',!on)}});
+const read=e=>{const p=e.target.closest?.('.pt');if(p)$('point').textContent=`${p.dataset.n}, ${AX[p.dataset.i][1].toLowerCase()}: ahead of ${p.dataset.v}% of current fighters.`};
+for(const k of ['pointerover','focusin','click'])$('result').addEventListener(k,read);
+const run=async(a,b,push)=>{if(a===b){msg.textContent='Pick two different fighters.';return}const me=++turn;msg.textContent='Loading statistics…';
+ try{const [x,y,p]=await Promise.all([load(a),load(b),pool??get('data/pool.json')]);if(me!==turn)return;[A,B,pool]=[x,y,p];hide=new Set;chosen.a=a;chosen.b=b;$('a').value=A.name;$('b').value=B.name;draw();msg.textContent='';if(push)history.pushState(null,'',`?a=${a}&b=${b}`)}
+ catch{if(me===turn)msg.textContent='The statistics didn’t load. Check your connection and select Compare again.'}};
+const fromUrl=()=>fighters().then(L=>{const p=new URLSearchParams(location.search),ok=s=>L.find(f=>f.slug===s),a=ok(p.get('a')),b=ok(p.get('b'));
+ if(a&&!b){chosen.a=a.slug;chosen.b=null;$('a').value=a.name;$('b').value='';$('result').innerHTML='';msg.textContent=`Now pick someone to compare with ${a.name}.`;$('b').focus();return}
+ return run(a?.slug??box.dataset.a,b?.slug??box.dataset.b)}).catch(()=>{msg.textContent='The fighter list didn’t load. Check your connection and reload the page.'});
+for(const k of ['a','b']){picker($(k),f=>{chosen[k]=f.slug;if(chosen.a&&chosen.b)run(chosen.a,chosen.b,true)});$(k).addEventListener('input',()=>chosen[k]=null);$(k).addEventListener('focus',e=>e.target.select())}
+$('swap').addEventListener('click',()=>{if(chosen.a&&chosen.b)run(chosen.b,chosen.a,true)});
+$('pick').addEventListener('submit',async e=>{e.preventDefault();const L=await fighters().catch(()=>[]);
+ for(const k of ['a','b'])if(!chosen[k]){const same=L.filter(f=>f.key===fold($(k).value.trim())),hit=same.length===1?same[0]:null;if(!hit){msg.textContent=same.length?`Two fighters are called “${$(k).value}”. Choose one from the list.`:`We don’t have UFC fights for “${$(k).value}”. Choose a name from the list.`;$(k).focus();return}chosen[k]=hit.slug}
+ run(chosen.a,chosen.b,true)});
+addEventListener('popstate',fromUrl);fromUrl()}

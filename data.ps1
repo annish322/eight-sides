@@ -19,7 +19,7 @@ $slugOf = @{}   # any known spelling -> fighter slug
 function Get-Fighter($name) { $k = Get-Slug $name; if ($slugOf[$k]) { $k = $slugOf[$k] }; $fighters[$k] }
 
 # ---- Wikitext
-function Remove-Refs($t) { $t -replace '(?s)<!--.*?-->' -replace '(?si)<ref[^>/]*/>' -replace '(?si)<ref.*?</ref>' }
+function Remove-Refs($t) { $t -replace '(?s)<!--.*?-->' -replace '(?si)<ref[^>]*/>|<ref.*?</ref>' }
 function Get-Plain([string]$t) {
   $t = [regex]::Replace($t, '\{\{age in days\|(\d+)\|(\d+)\|(\d+)[^}]*\}\}', { param($m) $n = [int][Math]::Floor(([datetime]::UtcNow - (New-Object datetime ([int]$m.Groups[1].Value), ([int]$m.Groups[2].Value), ([int]$m.Groups[3].Value))).TotalDays); "$n days so far" })
   $t = $t -replace '\{\{dts\|(\d+)\|?(\w*)\|?(\d*)[^}]*\}\}', '$2 $3, $1' -replace '\{\{(?:Tooltip|abbr)\|([^|}]*)[^}]*\}\}', '$1'
@@ -258,12 +258,12 @@ foreach ($d in @($rankings.div) + "Women's featherweight") {
 foreach ($f in $fighters.Values) {
   if (-not $f.page) { continue }
   $p = $people.alias.($f.page); if (-not $p) { $p = $f.page }; $b = $people.bio.$p; if (-not $b) { continue }
-  $f.views = [int]$b.views; $f.records = @($b.record, $f.record)
+  $f.views = [int]$b.views; $rest = [int]$b.days - 7; if ($rest -ge 14) { $f.week = [int]$b.week; $f.trend = ($b.week / 7) / [Math]::Max(1, ($b.views - $b.week) / $rest) }; $f.records = @($b.record, $f.record)
   if ($b.thumb -match '^https://(thumb|upload)\.wikimedia\.org/') { $f.thumb = $b.thumb; $f.width = $b.width; $f.credit = $people.credit.('File:' + $b.file.Replace('_', ' ')) }
 }
 
 # ---- Career figures. A rate exists only when there are bouts with statistics behind it.
-function Get-Rate($a, $b, $times = 1) { if ($b) { [Math]::Round($times * $a / $b, 2) } }
+function Get-Rate($a, $b, $times = 1) { if ($b) { $times * $a / $b } }
 $axes = 'slpm', 'acc', 'def', 'td15', 'tddef', 'sub15'
 foreach ($f in $fighters.Values) {
   $t = @{ n = 0; secs = 0; kd = 0; sl = 0; sa = 0; tl = 0; ta = 0; sub = 0; ctrl = 0; head = 0; body = 0; leg = 0; osl = 0; osa = 0; otl = 0; ota = 0 }
@@ -281,8 +281,8 @@ foreach ($f in $fighters.Values) {
   $f.ufc = $w; $f.ufcRecord = "$($w.W)-$($w.L)" + $(if ($w.D) { "-$($w.D)" }) + $(if ($w.NC) { " ($($w.NC) NC)" })
   if ($t.n) {
     $min = $t.secs / 60
-    $t.slpm = Get-Rate $t.sl $min; $t.sapm = Get-Rate $t.osl $min; $t.acc = Get-Rate $t.sl $t.sa 100; $t.def = if ($t.osa) { [Math]::Round(100 - 100 * $t.osl / $t.osa, 2) }
-    $t.td15 = Get-Rate $t.tl $min 15; $t.tdacc = Get-Rate $t.tl $t.ta 100; $t.tddef = if ($t.ota) { [Math]::Round(100 - 100 * $t.otl / $t.ota, 2) }
+    $t.slpm = Get-Rate $t.sl $min; $t.sapm = Get-Rate $t.osl $min; $t.acc = Get-Rate $t.sl $t.sa 100; $t.def = if ($t.osa) { 100 - 100 * $t.osl / $t.osa }
+    $t.td15 = Get-Rate $t.tl $min 15; $t.tdacc = Get-Rate $t.tl $t.ta 100; $t.tddef = if ($t.ota) { 100 - 100 * $t.otl / $t.ota }
     $t.sub15 = Get-Rate $t.sub $min 15; $t.kd15 = Get-Rate $t.kd $min 15; $t.ctrlpct = Get-Rate $t.ctrl $t.secs 100
     $f.stats = $t
   }
@@ -294,6 +294,28 @@ foreach ($f in $fighters.Values) {
   if ($f.stats.n -lt 3) { continue }
   $f.pct = @(foreach ($k in $axes) { $v = $f.stats[$k]; if ($null -eq $v) { $null } else { $i = [Array]::BinarySearch($sorted[$k], [double]$v); if ($i -lt 0) { $i = -bnot $i }; [int](100 * $i / $sorted[$k].Count) } })
 }
+
+# ---- Ranking history: one reading a month from the Wikipedia page, then today's list
+$divAll = @($rankings.div) + "Women's featherweight"; $snaps = New-Object Collections.ArrayList; $rankRows = 0; $rankLost = @()
+$formerly = @{ 'katlyn-chookagian' = 'katlyn-cerminara'; 'tecia-torres' = 'tecia-pennington'; 'michelle-waterson' = 'michelle-waterson-gomez'; 'yana-kunitskaya' = 'yana-santos'; 'joanne-calderwood' = 'joanne-wood'; 'nina-ansaroff' = 'nina-nunes'; 'alexander-romanov' = 'alexandr-romanov'; 'sergey-spivak' = 'serghei-spivac'; 'jung-chan-sung' = 'chan-sung-jung'; 'magomed-bibulatov' = 'bibulatov-magomed'; 'ronaldo-souza' = 'jacare-souza'; 'bobby-green' = 'king-green'; 'weili-zhang' = 'zhang-weili'; 'ariane-lipski' = 'ariane-da-silva'; 'ulka-sasaki' = 'yuta-sasaki'; 'brianna-van-buren' = 'brianna-fortino'; 'livia-renata-souza' = 'livinha-souza'; 'antonio-rogerio-nogueira' = 'rogerio-nogueira'; 'yadong-song' = 'song-yadong'; 'xiaonan-yan' = 'yan-xiaonan'; 'alex-volkanovski' = 'alexander-volkanovski'; 'alexey-oleynik' = 'aleksei-oleinik'; 'oleksiy-oliynyk' = 'aleksei-oleinik'; 'stephen-erceg' = 'steve-erceg'; 'melissa-dixon' = 'melissa-mullins'; 'jung-chansung' = 'chan-sung-jung'; 'dariya-zheleznyakova' = 'daria-zhelezniakova' }   # maiden names and other spellings
+foreach ($p in (Read-Json 'rank-history').PSObject.Properties) {
+  $lists = @{}
+  foreach ($l in $p.Value.lists.PSObject.Properties) {
+    $lists[$l.Name] = @(foreach ($x in $l.Value) {
+      $pos, $page, $shown = $x -split '\|'; $f = $null; $rankRows++; if (-not $shown) { $shown = $page }; if ($shown -match '^(Vacant|\W+)$') { continue }
+      foreach ($n in $page, $shown, $formerly[(Get-Slug $page)]) { if (-not $f -and $n) { $f = $fighters["$(Get-Slug $n)-$($lbs[$l.Name -replace "^Women's "])"] }; if (-not $f -and $n) { $f = Get-Fighter $n } }
+      if (-not $f) { $rankLost += $shown }
+      @{ pos = $(switch ($pos) { 'C' { 0 } 'IC' { 0.5 } default { [int]$pos } }); f = $(if ($f) { $f } else { @{ name = $shown } }) }
+    })
+  }
+  [void]$snaps.Add(@{ day = $p.Value.day; meta = [bool]$p.Value.meta; lists = $lists })
+}
+$rankedDay = (ConvertTo-Day $ranked).ToString('yyyy-MM-dd')
+if ($snaps[$snaps.Count - 1].day -ne $rankedDay) {
+  $lists = @{}; foreach ($r in $rankings) { $lists[$r.div] = @($r.rows | ForEach-Object { @{ pos = $(switch ($_.pos) { 'C' { 0 } 'IC' { 0.5 } default { [int]$_ } }); f = $_.f } }) }
+  [void]$snaps.Add(@{ day = $rankedDay; meta = $true; lists = $lists })
+}
+foreach ($s in $snaps) { foreach ($d in $s.lists.Keys) { $i = [Array]::IndexOf($divAll, $d); foreach ($x in $s.lists[$d]) { if ($x.f.slug) { if (-not $x.f.ranks) { $x.f.ranks = New-Object Collections.ArrayList }; [void]$x.f.ranks.Add(@($s.day, $i, $x.pos)) } } } }
 
 # ---- Checks. A failed check stops the build and leaves the published site as it was.
 $fail = @(); if (@($skipped | Where-Object { $_ -notmatch 'Road to UFC' }).Count) { $fail += "bouts without an event: $($skipped | Select-Object -Unique)" }
@@ -314,4 +336,7 @@ $k = $fighters['khabib-nurmagomedov']; Confirm-That ($k.ufcRecord -eq '13-0' -an
 $k = $fighters['georges-st-pierre']; Confirm-That ($k.ufcRecord -eq '20-2') 'Georges St-Pierre should be 20-2'
 Confirm-That ([Math]::Abs($fighters['khabib-nurmagomedov'].stats.td15 - 5.32) -lt 0.1) 'Khabib Nurmagomedov should average 5.32 takedowns per 15 minutes'
 Confirm-That (@($unmatched | Where-Object { $_ -match 'ranked' }).Count -eq 0) "ranked fighters missing from the roster: $($unmatched -match 'ranked' -join ', ')"
+Confirm-That ($snaps.Count -ge 100) 'fewer than 100 months of ranking history'
+Confirm-That ($rankLost.Count -lt 0.03 * $rankRows) "ranking history: $($rankLost.Count) of $rankRows names not found, such as $(($rankLost | Group-Object | Sort-Object Count -Descending | Select-Object -First 8 | ForEach-Object { $_.Name }) -join ', ')"
+$k = @(@($snaps | Where-Object { $_.day -like '2018-05*' })[-1].lists.Middleweight | Where-Object { $_.pos -eq 0 })[0]; Confirm-That ($k.f.slug -eq 'robert-whittaker') 'Robert Whittaker should be middleweight champion in the May 2018 rankings'
 if ($fail) { throw "Data checks failed:`n- $($fail -join "`n- ")" }
