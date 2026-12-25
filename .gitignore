@@ -1,2 +1,4 @@
 private/
 .claude/
+cache/
+_site/

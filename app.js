@@ -1,125 +1,88 @@
-{
-const $=i=>document.getElementById(i);
-const by=Object.fromEntries(FIGHTERS.map(f=>[f.id,f]));
-const champs=FIGHTERS.filter(f=>f.title), news=FIGHTERS.filter(f=>f.isNew);
-const women=d=>d.startsWith('Women');
-const nameOf=x=>by[x]?.name??x;
-const last=x=>['zhang','Wang Cong'].includes(x)?nameOf(x).split(' ')[0]:nameOf(x).split(' ').slice(x==='saint-denis'?-2:-1).join(' ');
-const linkTo=x=>by[x]?`<a href="#fighter-${x}">${by[x].name}</a>`:x;
-const day=s=>{const [y,m,d]=s.split('-');return new Date(y,m-1,d)};
-const fmt=s=>day(s).toLocaleDateString('en-US',{month:'short',day:'numeric'});
-const today=new Date();today.setHours(0,0,0,0);
-const ahead=s=>day(s)>=today;
-const age=s=>{const b=day(s);return today.getFullYear()-b.getFullYear()-(today<new Date(today.getFullYear(),b.getMonth(),b.getDate())?1:0)};
-const pic=(f,extra='')=>`<div class="pic">${f.photo===false?`<div class="none"><b aria-hidden="true">${f.name.split(' ').map(n=>n[0]).join('')}</b>No free-to-use photo yet</div>`:`<img src="photos/${f.id}.jpg" alt="${f.name}" width="400" height="500" loading="lazy">`}${extra}</div>`;
-const tile=f=>`<a class="f" href="#fighter-${f.id}">${pic(f,f.title?'<span class="belt" style="color:inherit">Champion</span>':'')}<h3>${f.name}</h3><span>${f.div}${f.rec?`<br>${f.rec}`:''}</span></a>`;
-const defs=n=>n===1?'defense':'defenses';
-
-// Champions
-const champRow=f=>`<article class="champ"><a href="#fighter-${f.id}" tabindex="-1" aria-hidden="true">${pic(f)}</a><div><div class="lb">${f.div}, ${DIVISIONS[f.div]} lb</div><h3><a href="#fighter-${f.id}">${f.name}</a></h3><p>${f.title[1]}. Champion since ${f.title[0]}.</p></div><div class="def"><b>${f.title[2]}</b>${defs(f.title[2])}</div></article>`;
-$('men').innerHTML=champs.filter(f=>!women(f.div)).map(champRow).join('');
-$('wom').innerHTML=champs.filter(f=>women(f.div)).map(champRow).join('');
-
-// Highlights: one player that loops the chosen moment, like a gif
-let moment=0,yt=null,ready=false,paused=matchMedia('(prefers-reduced-motion:reduce)').matches,loud=false,broken=false;
-const face=x=>by[x]&&by[x].photo!==false?`<img src="photos/${x}.jpg" alt="" loading="lazy">`:'';
-$('moments').innerHTML=HIGHLIGHTS.map((m,i)=>`<button type="button" data-i="${i}">${face(m[1])}<span><b>${m[0]}</b>${m[3]}</span></button>`).join('');
-const watchUrl=m=>`https://www.youtube.com/watch?v=${m[4]}&t=${m[5]}s`;
-const atHome=()=>!document.querySelector('[data-view=home]').hidden&&!document.hidden;
-const labels=()=>{$('play').textContent=paused?'Play':'Pause';$('sound').textContent=loud?'Sound off':'Sound on'};
-const mended=()=>{broken=false;$('play').hidden=$('sound').hidden=false;$('screen').classList.remove('still');$('screen').querySelector('.poster')?.remove()};
-const fallback=()=>{mended();broken=true;$('play').hidden=$('sound').hidden=true;$('screen').classList.add('still');const m=HIGHLIGHTS[moment];
- $('screen').insertAdjacentHTML('beforeend',`<div class="poster">${face(m[1])}<div><p>This clip can’t play here.</p><a class="btn" href="${watchUrl(m)}" target="_blank" rel="noopener">Watch it on YouTube</a></div></div>`)};
-const cue=()=>{const m=HIGHLIGHTS[moment],o={videoId:m[4],startSeconds:m[5]};if(paused||!atHome())yt.cueVideoById(o);else yt.loadVideoById(o)};
-const show=i=>{moment=i;const m=HIGHLIGHTS[i];
- $('cap').innerHTML=`<p>${m[7]}</p><p>${linkTo(m[1])} and ${linkTo(m[2])}. <a href="${watchUrl(m)}" target="_blank" rel="noopener">Watch the UFC’s full video</a></p>`;
- document.querySelectorAll('#moments button').forEach((b,k)=>{b.classList.toggle('on',k===i);b.setAttribute('aria-pressed',k===i)});
- if(ready){mended();cue()}else if(broken)fallback()};
-$('moments').addEventListener('click',e=>{const b=e.target.closest('button');if(b){paused=false;labels();show(+b.dataset.i)}});
-$('play').addEventListener('click',()=>{paused=!paused;labels();if(ready)paused?yt.pauseVideo():yt.playVideo()});
-$('sound').addEventListener('click',()=>{loud=!loud;labels();if(ready)loud?yt.unMute():yt.mute()});
-const sync=()=>{if(ready&&!broken){if(atHome()&&!paused)yt.playVideo();else yt.pauseVideo()}};
-document.addEventListener('visibilitychange',sync);
-window.onYouTubeIframeAPIReady=()=>{yt=new YT.Player('player',{host:'https://www.youtube-nocookie.com',videoId:HIGHLIGHTS[moment][4],
- playerVars:{mute:1,controls:0,playsinline:1,rel:0,start:HIGHLIGHTS[moment][5]},
- events:{onReady(){ready=true;mended();yt.getIframe().title='UFC highlight video';yt.mute();cue()},onError:fallback}})};
-setInterval(()=>{if(!ready||broken||paused||!atHome())return;const m=HIGHLIGHTS[moment],t=yt.getCurrentTime?.()??0;if(t>=m[6])yt.seekTo(m[5],true)},200);
-const loadPlayer=()=>{if($('yt'))return;const s=document.createElement('script');s.id='yt';s.src='https://www.youtube.com/iframe_api';s.onerror=fallback;document.head.append(s);setTimeout(()=>{if(!ready&&!broken)fallback()},12000)};
-
-// Events
-const evRow=([d,a,b,card,place,title])=>`<article class="ev"><time datetime="${d}">${fmt(d)}</time><div><h3>${a?`${last(a)} vs. ${last(b)}`:'Main event to be announced'}</h3><div>${card}${title?`, ${title.toLowerCase()}`:''}. ${place}</div>${a?`<div>${linkTo(a)} and ${linkTo(b)}</div>`:''}</div>${a?`<div class="duo">${pic(by[a])}${pic(by[b])}</div>`:''}</article>`;
-const soon=EVENTS.filter(e=>ahead(e[0]));
-const over='<p>The listed events have passed. See <a href="https://www.ufc.com/events">UFC.com</a> for the latest schedule.</p>';
-$('evs').innerHTML=soon.map(evRow).join('')||over;
-$('next').innerHTML=(soon[0]?evRow(soon[0]):over)+'<p style="margin-top:22px"><a class="btn plain" href="#events">See all events</a></p>';
-$('res').innerHTML=RESULTS.map(([a,b,verb,how,where])=>`<article><div class="duo">${pic(by[a])}${pic(by[b]||{name:b,photo:false})}</div><h3>${last(a)} ${verb} ${last(b)}</h3><div>${how}</div><div>${where}</div></article>`).join('');
-
-// New fighters
-const nextLine=f=>f.next&&ahead(f.next[2])?`Next: ${linkTo(f.next[0])}, ${f.next[1]}, ${fmt(f.next[2])}`:'';
-$('newbies').innerHTML=news.map(f=>`<article class="new"><a href="#fighter-${f.id}" tabindex="-1" aria-hidden="true">${pic(f)}</a><div><span class="tag">${f.route}</span><h3><a href="#fighter-${f.id}">${f.name}</a></h3><div>${[f.div,f.from,f.rec&&`${f.rec} record`].filter(Boolean).join(', ')}</div><h4>Why they’re in the UFC</h4><p>${f.how}</p><h4>What’s happened since</h4><p>${f.why}</p>${nextLine(f)?`<p class="nextup">${nextLine(f)}</p>`:''}</div></article>`).join('');
-$('home-new').innerHTML=['steveson','zaynukov','pinas','szabova','sundell'].map(i=>tile(by[i])).join('');
-$('cls').innerHTML=CLASS_2026.map(([d,n])=>`<dt>${d}</dt><dd>${n}</dd>`).join('');
-
-// Fighter list with search and filters
-$('dv').insertAdjacentHTML('beforeend',Object.keys(DIVISIONS).map(d=>`<option>${d}</option>`).join(''));
-const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const filter=()=>{const q=plain($('q').value.trim()),d=$('dv').value,k=$('kind').value;
- const hit=FIGHTERS.filter(f=>(!q||plain(f.name+' '+(f.from||'')).includes(q))&&(!d||f.div===d)&&(!k||(k==='champ'?f.title:f.isNew)));
- $('count').textContent=hit.length?`${hit.length} fighter${hit.length>1?'s':''}`:'No fighters match. Try a shorter name or choose all divisions.';
- $('list').innerHTML=hit.map(tile).join('')};
-['q','dv','kind'].forEach(i=>$(i).addEventListener('input',filter));
-
-// Profile page
-const credit=id=>{const c=CREDITS.find(x=>x.slug===id);return c?`Photo: ${esc(c.by)}, ${c.licurl?`<a href="${esc(c.licurl)}">${esc(c.lic)}</a>`:esc(c.lic)}, via <a href="${esc(c.page)}">Wikimedia Commons</a>. Cropped.`:''};
+// Behaviour for every page. Pages work without it, apart from Compare and the company reports.
+const $=i=>document.getElementById(i),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
-const profile=f=>{const n=f.w&&Math.max(...f.w);
- const facts=[['Division',`${f.div}, ${DIVISIONS[f.div]} lb`],['From',f.from],['Age',f.born&&age(f.born)],['Height',f.ht],['Reach',f.reach],['Trains',f.gym]].filter(x=>x[1]);
- $('profile').innerHTML=`<div class="band"><div class="in prof" style="padding-top:36px"><div>${pic(f)}</div><div>${f.title?`<div class="lb" style="color:inherit">${f.div} champion</div>`:f.isNew?'<div class="lb" style="color:inherit">New fighter</div>':''}<h1 tabindex="-1">${f.name}</h1>${f.rec?`<div class="rec">${f.rec.split(',')[0]}</div>Professional record: wins, losses${/^\d+-\d+-\d/.test(f.rec)?', draws':''}${f.rec.includes(',')?'. Plus'+f.rec.split(',')[1]:''}`:''}</div></div></div>
- <div class="in body block"><div><h2>Facts</h2><dl class="facts">${facts.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>
- ${f.w?`<h2>How they win</h2>${['Knockout','Submission','Decision'].map((l,i)=>`<div class="win">${l}, ${f.w[i]}<div style="width:${f.w[i]/n*100}%"></div></div>`).join('')}${f.dq?'<p style="margin-top:10px">Plus one win by disqualification.</p>':''}`:''}<p class="note">${credit(f.id)}</p></div>
- <div><h2>How they got to the UFC</h2><p>${f.how}</p><h2>Why they matter now</h2><p>${f.why}</p>${f.title?`<h2>The title</h2><p>${f.title[1]}. Champion since ${f.title[0]}, with ${f.title[2]||'no'} ${defs(f.title[2])} so far.</p>`:''}
- ${nextLine(f)?`<h2>Next fight</h2><p>${nextLine(f).replace('Next: ','Against ')}</p>`:''}
- <h2>Recent fights</h2><table class="last"><thead><tr><th>Result</th><th>Opponent</th><th>Method</th><th>Event</th></tr></thead><tbody>${f.last.map(r=>{const o=FIGHTERS.find(x=>x.name===r[1]);return `<tr><td>${r[0]}</td><td>${o?linkTo(o.id):r[1]}</td><td>${r[2]}</td><td>${r[3]}, ${r[4]}</td></tr>`}).join('')}</tbody></table>
- <p style="margin-top:28px"><a class="btn plain" href="#${f.isNew?'new-fighters':'fighters'}">${f.isNew?'All new fighters':'All fighters'}</a></p></div></div>`};
+const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[łøđı]/g,c=>({ł:'l',ø:'o',đ:'d',ı:'i'}[c]));
 
-// History, glossary, credits
-$('hist').innerHTML=HISTORY.map(h=>`<div><strong>${h[0]}</strong><p>${h[1]}</p></div>`).join('');
-$('terms').innerHTML=TERMS.map(t=>`<div><dt>${t[0]}</dt><dd>${t[1]}</dd></div>`).join('');
-const bars=(id,d)=>$(id).insertAdjacentHTML('beforeend',d.map(([n,v])=>`<div class="bar">${n}<div style="width:${v/d[0][1]*100}%">${v}</div></div>`).join(''));
-bars('wins',[['Jon Jones',16],['Georges St-Pierre',13],['Demetrious Johnson',12],['Anderson Silva',11],['Amanda Nunes',11]]);
-bars('defs',[['Demetrious Johnson, flyweight',11],['Anderson Silva, middleweight',10],['Georges St-Pierre, welterweight',9],['Jon Jones, light heavyweight',8]]);
-$('cred').innerHTML=CREDITS.filter(c=>by[c.slug]).map(c=>`<li><b>${by[c.slug].name}.</b> ${credit(c.slug)}</li>`).join('');
+// Menu on small screens
+$('burger').addEventListener('click',e=>{const on=e.target.getAttribute('aria-expanded')!=='true';e.target.setAttribute('aria-expanded',on);e.target.textContent=on?'Close':'Menu';$('nav').classList.toggle('open',on)});
+$('nav').addEventListener('click',e=>{if(e.target.closest('a')&&$('nav').classList.contains('open'))$('burger').click()});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if($('nav').classList.contains('open')){$('burger').click();$('burger').focus()}else document.activeElement?.blur?.()}});
 
-// Scorecard: each round is null or [first, second]
-let sc=[null,null,null,null,null];
-const opts=[[10,8],[10,9],[9,10],[8,10]];
-$('card').innerHTML='<div class="t r"><small>First fighter</small><span id="tr">0</span></div><div class="t b"><small>Second fighter</small><span id="tb">0</span></div>'+
- sc.map((_,r)=>`<div class="rd"><b>Round ${r+1}</b>${opts.map((o,k)=>`<button type="button" class="${k<2?'r':'b'}" data-r="${r}" data-k="${k}" aria-label="Round ${r+1}, ${k<2?'first':'second'} fighter wins 10 to ${Math.min(...o)}">${o.join('–')}</button>`).join('')}</div>`).join('')+
- '<div class="verdict"><span id="say" aria-live="polite"></span><button type="button" class="btn" id="clear">Clear card</button></div>';
-const draw=()=>{const t=[0,1].map(j=>sc.reduce((a,s)=>a+(s?s[j]:0),0)),n=sc.filter(Boolean).length;
- $('tr').textContent=t[0];$('tb').textContent=t[1];
- $('say').textContent=!n?'Pick a score for round 1 to start.':`After ${n} scored round${n>1?'s':''}: ${t[0]===t[1]?'even':`${t[0]>t[1]?'first':'second'} fighter leads by ${Math.abs(t[0]-t[1])}`}.`;
- document.querySelectorAll('.rd button').forEach(b=>{const on=sc[b.dataset.r]?.join()===opts[b.dataset.k].join();b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})};
-$('card').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.id==='clear')sc=sc.map(()=>null);else{const o=opts[b.dataset.k],r=b.dataset.r;sc[r]=sc[r]?.join()===o.join()?null:o}
- draw()});
+// A photo that fails to load becomes initials
+const mono=i=>{const s=document.createElement('span');s.className='ph mono';s.setAttribute('role','img');s.setAttribute('aria-label',i.alt+', photo unavailable');const w=i.alt.split(/[\s-]+/);s.textContent=w[0][0]+(w.length>1?w.at(-1)[0]:'');i.replaceWith(s)};
+document.addEventListener('error',e=>{if(e.target.matches?.('img.ph'))mono(e.target)},true);
+$$('img.ph').forEach(i=>{if(i.complete&&!i.naturalWidth&&i.src&&i.loading!=='lazy')mono(i)});
 
-// Sections: the address decides which one shows
-const views=[...document.querySelectorAll('[data-view]')];
-const route=moved=>{const h=location.hash.slice(1),f=h.startsWith('fighter-')&&by[h.slice(8)];
- const v=f?'profile':views.some(x=>x.dataset.view===h&&h!=='profile')?h:'home';
- if(f)profile(f);
- views.forEach(x=>x.hidden=x.dataset.view!==v);
- const tab=f?(f.isNew?'new-fighters':'fighters'):v;
- document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
- if(v==='home')loadPlayer();sync();dispatchEvent(new CustomEvent('view',{detail:{f}}));
- if(moved){scrollTo(0,0);views.find(x=>!x.hidden).querySelector('h1').focus({preventScroll:true})}};
-addEventListener('hashchange',()=>route(true));
+// Say so if the daily update has stopped
+if(Date.now()-new Date($('stamp').dateTime)>4*864e5)$('stale').hidden=false;
 
-const start=d=>{if(d){if(Array.isArray(d.sc)&&d.sc.length===5)sc=d.sc;if(HIGHLIGHTS[d.moment])moment=d.moment;['q','dv','kind'].forEach(i=>{if(typeof d[i]==='string')$(i).value=d[i]})}
- show(moment);filter();draw()};
-labels();start();route(false);
-const hot=window.claude?.hot;
-hot?.snapshot?.(()=>({sc,moment,q:$('q').value,dv:$('dv').value,kind:$('kind').value}));
-if(hot?.ready)hot.ready(d=>d&&start(d));else if(hot?.data)start(hot.data);
+// Rankings and history: the address picks the division
+if($('filter')){const F=$('filter'),all=[...F.children],show=()=>{const h=location.hash.slice(1),champ=h==='champions',hit=all.filter(s=>s.id===h||s.dataset.g===h);
+  const on=hit.length?hit:h===''&&F.dataset.first?[all[0]]:all;all.forEach(s=>s.hidden=!on.includes(s));F.classList.toggle('only',champ);
+  const now=h||(F.dataset.first??'all');$$('.chips a').forEach(a=>a.hash==='#'+now?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'))};
+ addEventListener('hashchange',()=>{show();scrollTo(0,0)});show();if(location.hash)requestAnimationFrame(()=>scrollTo(0,0))}
+
+// Directories: search, division, first letter, sorting
+if($('dir')){const D=$('dir'),li=$$('li',D),what=$('n').textContent.split(' ').pop();let letter='';
+ const draw=()=>{const q=fold($('q').value).split(/[^a-z0-9]+/).filter(Boolean),d=$('d')?.value??'';let n=0;
+  li.forEach(x=>{const on=q.every(w=>x.dataset.q.includes(w))&&(!d||x.dataset.d===d)&&(!letter||x.dataset.l===letter);x.hidden=!on;n+=on});
+  $$('.yr',D).forEach(y=>y.hidden=!y.querySelector('li:not([hidden])'));
+  $('n').textContent=n?`${n.toLocaleString('en-US')} ${n===1?what.slice(0,-1):what}`:`No ${what} match. Try fewer letters${$('d')?' or another division':''}.`};
+ $('tools').addEventListener('submit',e=>e.preventDefault());$('q').addEventListener('input',draw);$('d')?.addEventListener('change',draw);
+ const orig=[...li];$('s')?.addEventListener('change',e=>{const k=e.target.value,up=k==='r';D.append(...(k==='l'?orig:[...orig].sort((a,b)=>(a.dataset[k]-b.dataset[k])*(up?1:-1))))});
+ $('az')?.addEventListener('click',e=>{const l=e.target.dataset.l;if(!l)return;letter=letter===l?'':l;$$('button',$('az')).forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===letter));draw()});
+ if($('q').value||$('d')?.value)draw()}
+
+// Compare
+if($('compare')){const box=$('compare'),msg=$('msg'),label={},slug={};
+ const load=async s=>{const r=await fetch(`fighters/${s}.html`);if(!r.ok)throw Error(r.status);return JSON.parse(new DOMParser().parseFromString(await r.text(),'text/html').getElementById('data').textContent)};
+ const na='<span class="dim">Not available</span>',num=(v,d,u='')=>v==null?na:v.toFixed(d)+u;
+ const photo=f=>f.thumb?`<img class="ph" src="${esc(f.thumb)}" alt="${esc(f.name)}">`:`<span class="ph mono" role="img" aria-label="${esc(f.name)}, no free photo available">${esc(f.name.split(' ').map(w=>w[0]).filter((_,i,a)=>!i||i===a.length-1).join(''))}</span>`;
+ const row=(t,a,b,d=0,u='',max)=>{const m=max??(Math.max(a??0,b??0)||1),bar=(v,c)=>`<i class="${c}" style="width:${v==null?0:Math.min(100,v/m*100)}%"></i>`;
+  return `<div class="vs"><b>${num(a,d,u)}</b><span>${t}</span><b>${num(b,d,u)}</b><div class="l">${bar(a,'a')}</div><div class="r">${bar(b,'b')}</div></div>`};
+ const AX=['Striking volume','Striking accuracy','Strikes avoided','Takedown rate','Takedowns defended','Submission attempts'];
+ const radar=(A,B)=>{if(!A.pct||!B.pct||[...A.pct,...B.pct].includes(null))return `<p class="dim">The style chart needs at least three measured fights and a value on every measure for both fighters. ${esc([A,B].filter(f=>!f.pct||f.pct.includes(null)).map(f=>f.name).join(' and '))} ${[A,B].filter(f=>!f.pct||f.pct.includes(null)).length>1?'don’t':'doesn’t'} have that yet.</p>`;
+  const P=(i,r)=>{const t=Math.PI*(i/3-.5);return [(210+130*r*Math.cos(t)).toFixed(1),(170+130*r*Math.sin(t)).toFixed(1)]},poly=v=>v.map((x,i)=>P(i,x/100).join()).join(' ');
+  const shape=(f,c)=>`<polygon class="${c}" points="${poly(f.pct)}"/>`+f.pct.map((v,i)=>{const [x,y]=P(i,v/100);return `<circle class="${c}" cx="${x}" cy="${y}" r="5"><title>${esc(f.name)}, ${AX[i].toLowerCase()}: higher than ${v}% of current fighters</title></circle>`}).join('');
+  return `<figure class="radar"><svg viewBox="0 0 420 340" role="img" aria-label="Style chart comparing ${esc(A.name)} and ${esc(B.name)}. The same figures are in the table below.">${[.25,.5,.75,1].map(r=>`<polygon class="grid" points="${AX.map((_,i)=>P(i,r).join()).join(' ')}"/>`).join('')}${shape(B,'b')}${shape(A,'a')}${AX.map((t,i)=>{const [x,y]=P(i,1.13),w=t.split(' ');return `<text x="${x}" y="${+y+(i===0?2:i===3?10:0)}" text-anchor="${i%3===0?'middle':i<3?'start':'end'}">${i%3===0?t:`<tspan x="${x}">${w[0]}</tspan><tspan x="${x}" dy="16">${w.slice(1).join(' ')}</tspan>`}</text>`}).join('')}</svg>
+  <figcaption><span><i class="a"></i>${esc(A.name)}</span><span><i class="b"></i>${esc(B.name)}</span><p class="dim">Each point is the share of current UFC fighters this fighter beats on that measure. Further out is higher.</p></figcaption></figure>
+  <details><summary>Show as a table</summary><table><thead><tr><th>Measure</th><th>${esc(A.name)}</th><th>${esc(B.name)}</th></tr></thead><tbody>${AX.map((t,i)=>`<tr><td>${t}</td><td>${A.pct[i]}%</td><td>${B.pct[i]}%</td></tr>`).join('')}</tbody></table></details>`};
+ const fl=(o,s)=>s?`<a href="fighters/${s}.html">${esc(o)}</a>`:esc(o);
+ const line=x=>`<li><span class="r ${{Win:'W',Loss:'L',Draw:'D'}[x[0]]??'NC'}">${x[0]}</span><span>${fl(x[1],x[2])}<br><span class="dim">${esc(x[3])}, <a href="events/${x[5]}.html">${esc(x[4])}</a>, ${x[6]}</span></span></li>`;
+ const clock=s=>s==null?na:`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+ const draw=(A,B)=>{const a=A.stats??{},b=B.stats??{},met=A.fights.filter(x=>x[2]===B.slug),opp=new Set(B.fights.map(x=>x[2]).filter(Boolean)),both=[...new Map(A.fights.filter(x=>opp.has(x[2])).map(x=>[x[2],x[1]]))];
+  const head=(f,c)=>`<div class="${c}">${photo(f)}<h2><a href="fighters/${f.slug}.html">${esc(f.name)}</a></h2><p>${esc(f.div??'Division not available')}</p><p class="rec">${f.record?esc(f.record):`${esc(f.ufc)} in the UFC`}</p></div>`;
+  const text=(t,x,y)=>`<div class="vs text"><b>${x}</b><span>${t}</span><b>${y}</b></div>`,titles=f=>f.titles.length?f.titles.map(esc).join(', ')+(f.defs?` (${f.defs} ${f.defs===1?'defense':'defenses'})`:''):'None';
+  $('result').innerHTML=`<div class="duel">${head(A,'a')}${head(B,'b')}</div>
+  ${met.length?`<h2>They have met ${met.length===1?'once':met.length===2?'twice':met.length+' times'}</h2><p class="dim">Results for ${esc(A.name)}</p><ul class="hist">${met.map(line).join('')}</ul>`:''}
+  <h2>Style</h2>${radar(A,B)}
+  <h2>Record</h2>${text('Career record',A.record?esc(A.record):na,B.record?esc(B.record):na)}${text('UFC record',esc(A.ufc),esc(B.ufc))}${text('UFC titles won',titles(A),titles(B))}${row('UFC fights',A.bouts,B.bouts)}${row('Knockout wins',A.how[0],B.how[0])}${row('Submission wins',A.how[1],B.how[1])}${row('Decision wins',A.how[2],B.how[2])}${text('Average UFC fight, minutes',clock(A.secs),clock(B.secs))}
+  <h2>Striking</h2>${row('Significant strikes landed per minute',a.slpm,b.slpm,2)}${row('Significant strikes landed, total',a.sl,b.sl)}${row('Striking accuracy',a.acc,b.acc,0,'%',100)}${row('Strikes avoided',a.def,b.def,0,'%',100)}${row('Strikes absorbed per minute',a.sapm,b.sapm,2)}${row('Knockdowns scored',a.kd,b.kd)}
+  <h2>Grappling</h2>${row('Takedowns per 15 minutes',a.td15,b.td15,2)}${row('Takedown accuracy',a.tdacc,b.tdacc,0,'%',100)}${row('Takedowns defended',a.tddef,b.tddef,0,'%',100)}${row('Submission attempts per 15 minutes',a.sub15,b.sub15,2)}${row('Fight time in control',a.ctrlpct,b.ctrlpct,0,'%',100)}
+  <p class="dim">UFC fights only: ${a.n??0} measured for ${esc(A.name)}, ${b.n??0} for ${esc(B.name)}.</p>
+  <h2>Shared opponents</h2>${both.length?`<div class="wide" tabindex="0" role="region" aria-label="Shared opponents"><table><thead><tr><th>Opponent</th><th>${esc(A.name)}</th><th>${esc(B.name)}</th></tr></thead><tbody>${both.map(([s,n])=>`<tr><td>${fl(n,s)}</td>${[A,B].map(f=>`<td>${f.fights.filter(x=>x[2]===s).map(x=>`${x[0]}, ${esc(x[3])}, ${x[6].slice(-4)}`).join('<br>')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<p>They have not fought any of the same people in the UFC.</p>'}
+  <h2>Recent fights</h2><div class="two">${[A,B].map(f=>`<div><h3>${esc(f.name)}</h3>${f.fights.length?`<ul class="hist">${f.fights.slice(0,5).map(line).join('')}</ul>`:'<p>No UFC fights yet.</p>'}</div>`).join('')}</div>`;
+  document.title=`${A.name} vs. ${B.name}: stats compared | Eight Sides`};
+ let turn=0;
+ const run=async(a,b,push)=>{if(a===b){msg.textContent='Pick two different fighters.';return}
+  const me=++turn;msg.textContent='Loading statistics…';
+  try{const [A,B]=await Promise.all([load(a),load(b)]);if(me!==turn)return;$('a').value=label[a]??A.name;$('b').value=label[b]??B.name;draw(A,B);msg.textContent='';if(push)history.pushState(null,'',`?a=${a}&b=${b}`)}
+  catch{if(me===turn)msg.textContent='The statistics didn’t load. Check your connection and select Compare again.'}};
+ const fromUrl=()=>{const p=new URLSearchParams(location.search),ok=s=>/^[a-z0-9-]+$/.test(s??'')&&label[s]?s:null,a=ok(p.get('a')),b=ok(p.get('b'));
+  if(a&&!b){$('a').value=label[a];$('result').innerHTML='';msg.textContent=`Now pick someone to compare with ${label[a]}.`;$('b').value='';$('b').focus();return}
+  run(a??box.dataset.a,b??box.dataset.b)};
+ fetch('data/fighters.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(L=>{L.forEach(([s,n])=>{label[s]=n;slug[fold(n)]=s});$('names').innerHTML=L.map(([,n])=>`<option value="${esc(n)}">`).join('');fromUrl()}).catch(()=>{msg.textContent='The fighter list didn’t load. Check your connection and reload the page.'});
+ addEventListener('popstate',fromUrl);
+ $('pick').addEventListener('submit',e=>{e.preventDefault();const [a,b]=['a','b'].map(i=>slug[fold($(i).value.trim())]);
+  if(!a||!b){msg.textContent=`We don’t have UFC fights for “${$(a?'b':'a').value}”. Choose a name from the list.`;$(a?'b':'a').focus();return}run(a,b,true)});
 }
+
+// Practice scorecard: each round is null or [first, second]
+if($('card')){let sc=[null,null,null,null,null];const opts=[[10,8],[10,9],[9,10],[8,10]];
+ $('card').innerHTML='<div class="t a"><small>First fighter</small><span id="tr">0</span></div><div class="t b"><small>Second fighter</small><span id="tb">0</span></div>'+
+  sc.map((_,r)=>`<div class="rd"><b>Round ${r+1}</b>${opts.map((o,k)=>`<button type="button" class="${k<2?'a':'b'}" data-r="${r}" data-k="${k}" aria-label="Round ${r+1}, ${k<2?'first':'second'} fighter wins 10 to ${Math.min(...o)}">${o.join('–')}</button>`).join('')}</div>`).join('')+
+  '<div class="verdict"><span id="say" aria-live="polite"></span><button type="button" class="btn" id="clear">Clear card</button></div>';
+ const draw=()=>{const t=[0,1].map(j=>sc.reduce((a,s)=>a+(s?s[j]:0),0)),n=sc.filter(Boolean).length;$('tr').textContent=t[0];$('tb').textContent=t[1];
+  $('say').textContent=!n?'Pick a score for round 1 to start.':`After ${n} scored round${n>1?'s':''}: ${t[0]===t[1]?'even':`${t[0]>t[1]?'first':'second'} fighter leads by ${Math.abs(t[0]-t[1])}`}.`;
+  $$('.rd button').forEach(b=>{const on=sc[b.dataset.r]?.join()===opts[b.dataset.k].join();b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})};
+ $('card').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='clear')sc=sc.map(()=>null);else{const o=opts[b.dataset.k],r=b.dataset.r;sc[r]=sc[r]?.join()===o.join()?null:o}draw()});draw()}

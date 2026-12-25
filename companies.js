@@ -36,7 +36,7 @@ const rec=(w,l,o=0)=>`${w}-${l}${o?`-${o}`:''}`;
 
 // ---- One fighter's report
 const report=(id,raw)=>{const f=figures(id,raw),x=by[id],tw=f.title.filter(b=>b.r==='Win').length,tl=f.title.filter(b=>b.r==='Loss').length;
- const nx=x.next&&new Date(x.next[2]+'T23:59')>new Date()?`${by[x.next[0]]?.name??x.next[0]}, ${x.next[1]}, ${nice(x.next[2])}`:'None announced';
+ const nx=x.next&&new Date(x.next[2]+'T23:59')>new Date()?`${x.next[0]}, ${x.next[1]}, ${nice(x.next[2])}`:'None announced';
  const list=r=>`<dl class="facts">${r.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
  return `<div class="rep"><div><h3>Exposure</h3><p>How much of an audience a partner reaches.</p>${list([['UFC fights',`${f.n} (${f.W.length} won, ${f.L.length} lost)`],['Time in the cage',hrs(f.cage)],['Average fight',`${clock(f.avg)} minutes`],['Title fights',f.title.length?`${f.title.length} (${tw} won, ${tl} lost)`:'None'],['Fight Nights headlined',f.heads],['Performance bonuses',f.bonus]])}</div>
  <div><h3>Availability</h3><p>How often they compete, and when they are next seen.</p>${list([['Last fight',`${nice(f.latest.date)}, ${count(f.since,'day')} ago`],['Next fight',esc(nx)],['Fights in the past 2 years',f.recent],['Average gap between fights',f.gap===null?'Only one fight so far':count(f.gap,'day')],['Longest gap',f.longest===null?'Only one fight so far':count(f.longest,'day')],['UFC debut',nice(f.first.date)]])}</div>
@@ -64,14 +64,14 @@ const desk=()=>{
  <form id="gate">${buy()}<label for="code">Access code<input id="code" autocomplete="off" spellcheck="false" autocapitalize="characters" required></label><button class="btn${PAYMENT_LINK?' plain':''}">Unlock</button><p id="gatemsg" role="status"></p></form></div>
  <h2 class="gap">Sample report: Justin Gaethje</h2><p>Every fighter’s report has the same sections. This one is free.</p>${report('gaethje',SAMPLE.gaethje)}${src}`;return}
  const all=Object.entries(open).map(([id,raw])=>figures(id,raw)),lands=[...new Set(all.flatMap(f=>f.places.map(p=>p[0])))].sort();
- $('desk').innerHTML=`<div class="tools three"><label for="cw">Has fought in<select id="cw"><option value="">Any country</option>${lands.map(l=>`<option${l===where?' selected':''}>${esc(l)}</option>`).join('')}</select></label><label for="cd">Division<select id="cd"><option value="">All divisions</option>${Object.keys(DIVISIONS).map(l=>`<option${l===div?' selected':''}>${l}</option>`).join('')}</select></label><div class="row end"><button type="button" class="btn" id="csv">Download spreadsheet</button><button type="button" class="btn plain" id="lock">Lock again</button></div></div>
+ $('desk').innerHTML=`<div class="tools three"><label for="cw">Has fought in<select id="cw"><option value="">Any country</option>${lands.map(l=>`<option${l===where?' selected':''}>${esc(l)}</option>`).join('')}</select></label><label for="cd">Division<select id="cd"><option value="">All divisions</option>${DIVISIONS.map(l=>`<option${l===div?' selected':''}>${l}</option>`).join('')}</select></label><div class="row end"><button type="button" class="btn" id="csv">Download spreadsheet</button><button type="button" class="btn plain" id="lock">Lock again</button></div></div>
  <p id="cn" aria-live="polite"></p><div class="wide"><table class="cmp"><thead><tr id="ch"></tr></thead><tbody id="cb"></tbody></table></div>
  <p class="note">Select a column heading to sort. Select a fighter for the full report. “Headlined” counts Fight Night cards named after the fighter; numbered events are not included.</p>${src}`;
  const rows=()=>{const v=c=>c[2]||c[1],c=COLS[sort];const hit=all.filter(f=>(!div||by[f.id].div===div)&&(!where||f.places.some(p=>p[0]===where)));
   return hit.sort((a,b)=>{const x=v(c)(a),y=v(c)(b);return (typeof x==='string'&&typeof y==='string'?x.localeCompare(y):x-y)*(down?-1:1)})};
  const draw=()=>{const r=rows();$('cn').textContent=r.length?`${count(r.length,'fighter')}${where?` with a UFC fight in ${where}`:''}`:'No fighters match. Choose another country or division.';
   $('ch').innerHTML=COLS.map((c,i)=>`<th aria-sort="${i===sort?(down?'descending':'ascending'):'none'}"><button type="button" data-c="${i}">${c[0]}</button></th>`).join('');
-  $('cb').innerHTML=r.map(f=>`<tr>${COLS.map((c,i)=>`<td>${i?c[1](f):`<a href="#fighter-${f.id}">${by[f.id].name}</a>`}</td>`).join('')}</tr>`).join('')};
+  $('cb').innerHTML=r.map(f=>`<tr>${COLS.map((c,i)=>`<td>${i?c[1](f):`<a href="fighters/${by[f.id].slug}.html">${by[f.id].name}</a>`}</td>`).join('')}</tr>`).join('')};
  $('ch').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.c;if(i===sort)down=!down;else{sort=i;down=i>1}draw();$('ch').querySelector(`[data-c="${i}"]`).focus()});
  $('cw').addEventListener('input',e=>{where=e.target.value;draw()});$('cd').addEventListener('input',e=>{div=e.target.value;draw()});
  $('csv').addEventListener('click',()=>{const q=s=>`"${String(s).replace(/"/g,'""')}"`,t=[COLS.map(c=>q(c[0])).join(','),...rows().map(f=>COLS.map(c=>q(c[1](f))).join(','))].join('\r\n');
@@ -85,13 +85,6 @@ $('desk').addEventListener('submit',async e=>{e.preventDefault();const m=$('gate
  if(!d){m.textContent='That code doesn’t match. Check for missing characters and try again.';return}
  open=d;store.set(code);desk();$('desk').scrollIntoView()});
 
-// ---- Report on each fighter's own page
-const onProfile=f=>{if(!f)return;const raw=open?.[f.id]??SAMPLE[f.id],has=raw||!['pinas','szabova','saidov','jimenez','humphrey','sundell'].includes(f.id);if(!has)return;
- $('profile').querySelector('.corp')?.remove();
- $('profile').insertAdjacentHTML('beforeend',`<div class="pale corp"><div class="in block"><h2>Company report</h2>${raw?report(f.id,raw)+src:`<div class="locked"><p>Exposure, availability, fight style, reliability and markets for ${f.name}, with every UFC bout.</p><a class="btn" href="#companies">See how to unlock it</a></div>`}</div></div>`)};
-let now=null;
-addEventListener('view',e=>{now=e.detail.f;onProfile(now)});
 desk();
-const h=location.hash;if(h.startsWith('#fighter-'))onProfile(now=by[h.slice(9)]);
-const saved=store.get();if(saved)unlock(saved).then(d=>{if(d){open=d;desk();onProfile(now)}}).catch(()=>{});
+const saved=store.get();if(saved)unlock(saved).then(d=>{if(d){open=d;desk()}}).catch(()=>{});
 }
